@@ -92,7 +92,7 @@ vectorstore = FAISS.load_local(
 )
 
 retriever = vectorstore.as_retriever(
-    search_kwargs={"k": 10}
+    search_kwargs={"k": 15}
 )
 
 print("Vectorstore chargé")
