@@ -1,3 +1,6 @@
 {
-    "python.terminal.useEnvFile": true
+    "python.terminal.useEnvFile": true,
+    "workbench.editorAssociations": {
+        "file:/d:/walid/Formation Data Engineer OpenClassromm/Chapitre 11/puls-events-rag/data/evaluation_questions.csv": "default"
+    }
 }

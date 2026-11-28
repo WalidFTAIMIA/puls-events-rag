@@ -13,7 +13,7 @@ EVALUATION_FILE = PROJECT_ROOT / "data" / "evaluation_questions.csv"
 RESULTS_FILE = PROJECT_ROOT / "data" / "evaluation_results.csv"
 MIN_REQUEST_INTERVAL = 1.1
 API_ERROR_PREFIX = "Erreur lors de l'appel Mistral"
-COSINE_THRESHOLD = 0.80
+COSINE_THRESHOLD = 0.70
 BENCHMARK_SECONDS = {
     "retrieval": 1.0,
     "generation": 5.0,
@@ -68,7 +68,7 @@ def main():
 
     embedding_model = (
         SentenceTransformer(
-            "sentence-transformers/all-MiniLM-L6-v2"
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
         )
     )
 
