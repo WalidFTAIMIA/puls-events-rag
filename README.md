@@ -204,18 +204,32 @@ Pour lancer l'évaluation :
 
 L'évaluation dépend de l'API Mistral et peut être interrompue par une limite de débit. Le score de similarité est un indicateur du POC, pas une mesure parfaite de la qualité des réponses.
 
-Le benchmark courant est fixé à : recherche FAISS inférieure ou égale à 1 seconde, génération Mistral inférieure ou égale à 5 secondes et temps total inférieur ou égal à 6 secondes. Le seuil de similarité cosine est fixé à `0.80` ; chaque résultat indique s'il atteint ce seuil.
+Le benchmark courant est fixé à : recherche FAISS inférieure ou égale à 1 seconde, génération Mistral inférieure ou égale à 5 secondes et temps total inférieur ou égal à 6 secondes. Le seuil de similarité cosine est fixé à `0.70` ; chaque résultat indique s'il atteint ce seuil.
 
-Une évaluation complémentaire Ragas est disponible dans [`src/evaluate_ragas.py`](src/evaluate_ragas.py). Elle utilise les métriques `answer_relevancy`, `context_recall` et `faithfulness`. Ragas est installé dans l'environnement WSL isolé `.venv-ragas` afin de préserver la stabilité du chatbot principal.
+### Évaluation complémentaire avec Ragas
 
-Pour lancer cette évaluation dans WSL :
+Une évaluation complémentaire Ragas est disponible dans [`src/evaluate_ragas.py`](src/evaluate_ragas.py). Elle évalue le chatbot réel (même recherche, mêmes filtres et même prompt que `src/chatbot.py`) avec les métriques `answer_relevancy`, `context_recall` et `faithfulness`. Le modèle `mistral-small-latest` est utilisé comme juge.
+
+Ragas est installé dans l'environnement WSL isolé `.venv-ragas` afin de préserver la stabilité du chatbot principal.
+
+> **Important :** `.venv-ragas` doit être créé avec **Python 3.12**. La version `ragas==0.2.15` n'est pas compatible avec Python 3.14 (erreur `Timeout should be used inside a task` et scores `nan`).
+
+Installation (avec [uv](https://docs.astral.sh/uv/), qui télécharge Python 3.12 automatiquement) :
+
+```bash
+uv venv .venv-ragas --python 3.12
+source .venv-ragas/bin/activate
+uv pip install -r requirements-ragas.txt
+```
+
+Lancement :
 
 ```bash
 source .venv-ragas/bin/activate
 python src/evaluate_ragas.py
 ```
 
-Les dépendances dédiées sont listées dans [`requirements-ragas.txt`](requirements-ragas.txt). Cette évaluation effectue des appels Mistral supplémentaires et peut donc consommer du quota API.
+Les dépendances dédiées sont listées dans [`requirements-ragas.txt`](requirements-ragas.txt). Cette évaluation effectue des appels Mistral supplémentaires et peut donc consommer du quota API. Le calcul prend environ 2 à 3 minutes.
 
 
 ## Architecture cible

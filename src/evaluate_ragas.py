@@ -9,8 +9,6 @@ import pandas as pd
 
 from dotenv import load_dotenv
 
-from langchain_community.vectorstores import FAISS
-from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_mistralai import ChatMistralAI
 
 
@@ -48,6 +46,10 @@ def load_ragas_components():
         "ragas.llms"
     )
 
+    run_config_module = import_module(
+        "ragas.run_config"
+    )
+
     answer_module = import_module(
         "ragas.metrics._answer_relevance"
     )
@@ -69,6 +71,7 @@ def load_ragas_components():
         ragas_package.evaluate,
         ragas_embeddings.LangchainEmbeddingsWrapper,
         ragas_llms.LangchainLLMWrapper,
+        run_config_module.RunConfig,
         answer_module.answer_relevancy,
         recall_module.context_recall,
         faithfulness_module.faithfulness,
@@ -93,48 +96,18 @@ RESULTS_FILE = (
     / "evaluation_results_ragas.csv"
 )
 
-VECTORSTORE_DIR = (
-    PROJECT_ROOT
-    / "vectorstore"
-)
+# LLM "juge" utilisé par RAGAS pour noter les réponses
+# (plus capable que le modèle du chatbot)
+JUDGE_MODEL = "mistral-small-latest"
 
-MODEL_NAME = (
-    "sentence-transformers/all-MiniLM-L6-v2"
-)
-
-LLM_MODEL = "ministral-3b-2512"
+API_ERROR_PREFIX = "Erreur lors de l'appel Mistral"
+MIN_REQUEST_INTERVAL = 1.1
 
 BENCHMARK_SECONDS = {
     "retrieval": 1.0,
     "generation": 5.0,
     "total": 6.0,
 }
-
-
-# ==================================================
-# PROMPT
-# ==================================================
-
-def build_prompt(question, context):
-
-    return f"""
-Tu es un assistant spécialisé dans les événements culturels.
-
-Utilise uniquement les informations contenues dans le contexte.
-
-Si l'information n'est pas disponible dans le contexte,
-réponds :
-
-"Je ne dispose pas de suffisamment d'informations dans les événements indexés."
-
-Question :
-
-{question}
-
-Contexte :
-
-{context}
-"""
 
 
 # ==================================================
@@ -148,10 +121,18 @@ def main():
         evaluate,
         LangchainEmbeddingsWrapper,
         LangchainLLMWrapper,
+        RunConfig,
         answer_relevancy,
         context_recall,
         faithfulness,
     ) = load_ragas_components()
+
+    # On évalue le VRAI chatbot (même retrieval, même filtres, même prompt)
+    from chatbot import (
+        answer_question_with_metrics,
+        build_context,
+        embeddings,
+    )
 
     load_dotenv(
         PROJECT_ROOT / ".env"
@@ -170,27 +151,9 @@ def main():
         QUESTIONS_FILE
     )
 
-    embeddings = (
-        HuggingFaceEmbeddings(
-            model_name=MODEL_NAME
-        )
-    )
-
-    vectorstore = FAISS.load_local(
-        str(VECTORSTORE_DIR),
-        embeddings,
-        allow_dangerous_deserialization=True,
-    )
-
-    retriever = (
-        vectorstore.as_retriever(
-            search_kwargs={"k": 10}
-        )
-    )
-
-    llm = ChatMistralAI(
-        model=LLM_MODEL,
-        temperature=0.1,
+    judge_llm = ChatMistralAI(
+        model=JUDGE_MODEL,
+        temperature=0,
         api_key=api_key,
     )
 
@@ -208,74 +171,28 @@ def main():
             "expected_answer"
         ]
 
-        total_start = (
-            time.perf_counter()
+        metrics = answer_question_with_metrics(
+            question
         )
 
-        retrieval_start = (
-            time.perf_counter()
+        answer = str(
+            metrics["answer"]
         )
 
-        documents = (
-            retriever.invoke(question)
-        )
-
-        retrieval_time = (
-            time.perf_counter()
-            - retrieval_start
-        )
-
-        contexts = [
-            (
-                f"Title: "
-                f"{doc.metadata.get('title','')}\n"
-                f"City: "
-                f"{doc.metadata.get('city','')}\n"
-                f"{doc.page_content}"
-            )
-            for doc in documents
-        ]
-
-        context = (
-            "\n\n---\n\n".join(contexts)
-        )
-
-        generation_start = (
-            time.perf_counter()
-        )
-
-        try:
-
-            response = llm.invoke(
-                build_prompt(
-                    question,
-                    context,
-                )
-            )
-
-            answer = str(
-                response.content
-            )
-
-        except Exception as error:
-
-            print(
-                f"Erreur pour '{question}':"
-            )
-
-            print(error)
-
+        if answer.lstrip().startswith(API_ERROR_PREFIX):
+            print(f"Erreur pour '{question}' :")
+            print(answer)
             break
 
-        generation_time = (
-            time.perf_counter()
-            - generation_start
-        )
+        # Un contexte par document, au même format que celui envoyé au LLM
+        contexts = [
+            build_context([doc]).strip()
+            for doc in metrics["retrieved_documents"]
+        ]
 
-        total_time = (
-            time.perf_counter()
-            - total_start
-        )
+        retrieval_time = metrics["retrieval_time_seconds"]
+        generation_time = metrics["generation_time_seconds"]
+        total_time = metrics["total_time_seconds"]
 
         rows.append(
             {
@@ -301,15 +218,27 @@ def main():
             f"✓ {question}"
         )
 
-        time.sleep(1.1)
+        time.sleep(MIN_REQUEST_INTERVAL)
+
+    if not rows:
+        print("Aucun résultat à évaluer.")
+        return
 
     dataset = Dataset.from_list(
-        rows
+        [
+            {
+                "question": row["question"],
+                "answer": row["answer"],
+                "contexts": row["contexts"],
+                "ground_truth": row["ground_truth"],
+            }
+            for row in rows
+        ]
     )
 
     ragas_llm = (
         LangchainLLMWrapper(
-            llm
+            judge_llm
         )
     )
 
@@ -317,6 +246,10 @@ def main():
         LangchainEmbeddingsWrapper(
             embeddings
         )
+    )
+
+    print(
+        "\nCalcul des métriques RAGAS (peut prendre quelques minutes)...\n"
     )
 
     result = evaluate(
@@ -328,6 +261,12 @@ def main():
         ],
         llm=ragas_llm,
         embeddings=ragas_embeddings,
+        # 1 appel à la fois pour éviter les erreurs 429 de l'API Mistral
+        run_config=RunConfig(
+            max_workers=1,
+            max_retries=5,
+            timeout=120,
+        ),
     )
 
     metrics_df = (
@@ -357,7 +296,13 @@ def main():
     )
 
     final_df = pd.concat(
-        [timing_df, metrics_df],
+        [
+            timing_df,
+            metrics_df.drop(
+                columns=["question", "user_input"],
+                errors="ignore",
+            ),
+        ],
         axis=1,
     )
 
