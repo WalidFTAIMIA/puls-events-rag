@@ -1,40 +1,40 @@
 import os
 
 from dotenv import load_dotenv
-from mistralai.client import Mistral
+from langchain_mistralai import ChatMistralAI
 
 
-def main():
+# Même modèle de génération que src/chatbot.py
+MISTRAL_MODEL = "mistral-small-latest"
+
+
+def test_mistral_generation():
+    """
+    Vérifie que l'API de génération Mistral répond
+    (clé valide, plan API actif, modèle disponible).
+    """
+
     load_dotenv()
 
     api_key = os.getenv("MISTRAL_API_KEY")
 
-    if not api_key:
-        raise RuntimeError(
-            "MISTRAL_API_KEY est absente. "
-            "Ajoute-la dans un fichier .env à la racine du projet."
-        )
-
-    print("Clé Mistral trouvée : True")
-
-    client = Mistral(api_key=api_key)
-
-    response = client.chat.complete(
-        model="mistral-small-2603",
-        messages=[
-            {
-                "role": "user",
-                "content": "Réponds uniquement : Bonjour Walid",
-            }
-        ],
+    assert api_key, (
+        "MISTRAL_API_KEY est absente. "
+        "Ajoute-la dans un fichier .env à la racine du projet."
     )
 
-    content = response.choices[0].message.content
-    if not content:
-        raise RuntimeError("Mistral a renvoyé une réponse vide.")
+    llm = ChatMistralAI(
+        model=MISTRAL_MODEL,
+        temperature=0,
+        api_key=api_key,
+    )
 
-    print(content)
+    response = llm.invoke("Réponds uniquement : Bonjour")
+
+    assert response.content, "Mistral a renvoyé une réponse vide."
+
+    print(response.content)
 
 
 if __name__ == "__main__":
-    main()
+    test_mistral_generation()

@@ -1,4 +1,3 @@
-from pathlib import Path
 import unicodedata
 
 import pandas as pd
@@ -11,15 +10,15 @@ from langchain_text_splitters import (
 
 from langchain_community.vectorstores import FAISS
 
-from langchain_huggingface import HuggingFaceEmbeddings
+from embeddings_config import (
+    EMBEDDING_MODEL,
+    PROJECT_ROOT,
+    VECTORSTORE_DIR,
+    get_embeddings,
+)
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
 INPUT_FILE = PROJECT_ROOT / "data" / "events_filtered.csv"
-VECTORSTORE_DIR = PROJECT_ROOT / "vectorstore"
-
-# Doit être le même modèle que dans src/chatbot.py
-EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
 
 # --------------------------------------------------
@@ -185,16 +184,14 @@ print(f"{len(chunks)} chunks générés")
 
 
 # --------------------------------------------------
-# Embeddings
+# Embeddings (Mistral)
 # --------------------------------------------------
 
-print("Chargement du modèle d'embeddings...")
+print(f"Chargement du modèle d'embeddings : {EMBEDDING_MODEL}")
 
-embeddings_model = HuggingFaceEmbeddings(
-    model_name=EMBEDDING_MODEL
-)
+embeddings_model = get_embeddings()
 
-print("Génération des embeddings...")
+print("Génération des embeddings (peut prendre 1 à 2 minutes)...")
 
 
 # --------------------------------------------------
@@ -206,7 +203,10 @@ vectorstore = FAISS.from_documents(
     embeddings_model
 )
 
-print("Index FAISS créé")
+print(
+    f"Index FAISS créé : {vectorstore.index.ntotal} vecteurs "
+    f"de dimension {vectorstore.index.d}"
+)
 
 
 # --------------------------------------------------

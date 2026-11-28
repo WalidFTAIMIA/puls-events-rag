@@ -3,14 +3,18 @@ import re
 import time
 import unicodedata
 from collections import Counter
-from pathlib import Path
 
 from dotenv import load_dotenv
 
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_mistralai import ChatMistralAI
 from langchain_community.vectorstores import FAISS
+
+from embeddings_config import (
+    EMBEDDING_MODEL,
+    VECTORSTORE_DIR,
+    get_embeddings,
+)
 
 
 # ==================================================
@@ -26,11 +30,9 @@ if not API_KEY:
         "MISTRAL_API_KEY introuvable dans le fichier .env"
     )
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-VECTORSTORE_DIR = PROJECT_ROOT / "vectorstore"
+# Le modèle d'embeddings et le dossier de l'index sont définis
+# dans src/embeddings_config.py (les mêmes que pour build_vectorstore.py)
 
-# Doit être le même modèle que dans src/build_vectorstore.py
-EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 MISTRAL_MODEL = "mistral-small-latest"
 
 K_DEFAULT = 15     # recherche sans filtre
@@ -110,11 +112,9 @@ def normalize(text):
 # EMBEDDINGS
 # ==================================================
 
-print("Chargement du modèle d'embeddings...")
+print(f"Chargement du modèle d'embeddings : {EMBEDDING_MODEL}...")
 
-embeddings = HuggingFaceEmbeddings(
-    model_name=EMBEDDING_MODEL
-)
+embeddings = get_embeddings()
 
 
 # ==================================================

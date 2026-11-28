@@ -1,9 +1,13 @@
-from sentence_transformers import SentenceTransformer
+import sys
+from pathlib import Path
 
-model = SentenceTransformer("all-MiniLM-L6-v2")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-embedding = model.encode(
-    "Festival de musique à Paris"
-)
+from embeddings_config import get_embeddings
 
-print(len(embedding))
+
+def test_mistral_embedding_dimension():
+    vector = get_embeddings().embed_query("Festival de musique à Paris")
+
+    # mistral-embed produit des vecteurs de 1024 dimensions
+    assert len(vector) == 1024

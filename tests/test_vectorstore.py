@@ -1,23 +1,19 @@
+import sys
 from pathlib import Path
 
 import pytest
 from langchain_community.vectorstores import FAISS
-from langchain_huggingface import HuggingFaceEmbeddings
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-VECTORSTORE_DIR = PROJECT_ROOT / "vectorstore"
+from embeddings_config import VECTORSTORE_DIR, get_embeddings
 
 
 @pytest.fixture(scope="module")
 def vectorstore():
-    embeddings = HuggingFaceEmbeddings(
-        model_name="sentence-transformers/all-MiniLM-L6-v2"
-    )
-
     return FAISS.load_local(
         str(VECTORSTORE_DIR),
-        embeddings,
+        get_embeddings(),
         allow_dangerous_deserialization=True,
     )
 
@@ -25,6 +21,11 @@ def vectorstore():
 def test_vectorstore_files_exist():
     assert (VECTORSTORE_DIR / "index.faiss").is_file()
     assert (VECTORSTORE_DIR / "index.pkl").is_file()
+
+
+def test_index_dimension_matches_mistral_embed(vectorstore):
+    # mistral-embed produit des vecteurs de 1024 dimensions
+    assert vectorstore.index.d == 1024
 
 
 def test_index_and_documents_have_same_size(vectorstore):
