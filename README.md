@@ -212,13 +212,21 @@ Les résultats sont sauvegardés dans `data/evaluation_results_ragas.csv`. Le ca
 - **Erreur de recherche** : l'événement attendu n'est pas dans les documents retrouvés. Le `context_recall` est bas et la réponse est souvent « Je ne dispose pas de suffisamment d'informations ». Leviers : embeddings, contenu indexé, filtres, valeur de `k`.
 - **Erreur de génération** : l'événement est bien retrouvé, mais la réponse est fausse, incomplète ou contient des informations inventées. La `faithfulness` ou l'`answer_relevancy` est basse. Leviers : prompt, modèle de génération.
 
-### Historique des résultats
+### Résultats
 
-| Version | Embeddings | Génération | Cosine moyenne | Seuil cosine atteint | Ragas global | Faithfulness | Context recall | Answer relevancy |
-|---|---|---|---|---|---|---|---|---|
-| v1 | all-MiniLM-L6-v2 | ministral-3b-2512 | 52,0 % | 1/16 (seuil 0.80) | - | - | - | - |
-| v2 | paraphrase-multilingual-MiniLM-L12-v2 | mistral-small-latest | 67,4 % | 3/16 (seuil 0.80) | 74,96 % | 0,911 | 0,667 | 0,671 |
-| **v3 (actuelle)** | **mistral-embed** | **mistral-small-latest** | **62,4 %** | **5/16 (seuil 0.70)** | **79,16 %** | **0,938** | **0,661** | **0,776** |
+| Mesure | Résultat |
+|---|---|
+| Score global Ragas | **79,16 %** |
+| Faithfulness | **0,938** |
+| Answer relevancy | 0,776 |
+| Context recall | 0,661 |
+| Similarité cosine moyenne | 62,4 % (5 réponses sur 16 au-dessus du seuil de 0,70) |
+| Temps de réponse moyen | 1,77 s (recherche 0,24 s, génération 1,53 s) |
+| Benchmark de temps | Respecté pour 16 questions sur 16 |
+
+- **Faithfulness 0,938** : le chatbot s'appuie sur le contexte et n'invente quasiment pas d'informations.
+- **Context recall 0,661** : la recherche retrouve la bonne information dans environ deux cas sur trois ; c'est le principal axe d'amélioration.
+- **Similarité cosine** : elle mesure la forme, pas la justesse. Exemple : pour « Scène ouverte #48 », le chatbot répond correctement que l'événement n'est pas indexé, mais la similarité n'est que de 0,13.
 
 Benchmark de temps respecté sur 16/16 questions pour toutes les versions. Temps moyen v3 : recherche 0,24 s, génération 1,53 s, total 1,77 s.
 
