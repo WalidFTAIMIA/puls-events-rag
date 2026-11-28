@@ -42,7 +42,8 @@ documents = []
 for _, row in df.iterrows():
 
     content = f"""
-{clean_value(row.get('description_fr'))}
+Titre :
+{clean_value(row.get('title_fr'))}
 
 Description :
 {clean_value(row.get('description_fr'))}
